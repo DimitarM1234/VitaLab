@@ -1,0 +1,11 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Local config with secrets
+config/local.properties
+
+# Generated PDFs & logs
+*.pdf
+*.log
