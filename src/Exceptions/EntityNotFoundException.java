@@ -1,7 +1,7 @@
 package Exceptions;
 
-public class EntityNotFoundException extends LabSystemException {
-    public EntityNotFoundException(String message) {
+public class ValidationException extends LabSystemException {
+    public ValidationException(String message) {
         super(message);
     }
 }
