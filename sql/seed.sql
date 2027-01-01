@@ -1,9 +1,9 @@
 USE vitalab;
 
 INSERT INTO users (username, password_hash, password_salt, role, active, created_at) VALUES
-('admin_lab', 'PLACEHOLDER_HASH_ADMIN', 'PLACEHOLDER_SALT_1', 'ADMINISTRATOR', TRUE, '2026-03-01 09:00:00'),
-('tech_ivanova', 'PLACEHOLDER_HASH_TECH', 'PLACEHOLDER_SALT_2', 'LABORATORY_TECHNICIAN', TRUE, '2026-03-01 09:15:00'),
-('patient_petrov', 'PLACEHOLDER_HASH_PATIENT', 'PLACEHOLDER_SALT_3', 'PATIENT', TRUE, '2026-03-01 09:30:00');
+('admin_lab', 'dd6xwnB4PgnBAIwCMfBxkt1q/KalDeUJOigv+iSbppc=', 'RAKz5sAzwd99qnobRpCtaw==', 'ADMINISTRATOR', TRUE, '2026-03-01 09:00:00'),
+('tech_ivanova', 'dpL5yHBcymp/RORXnaLXsF6aVOqvxdwtU7otjDthVac=', '0hljhrTpx5DJ/qgrmp9W2A==', 'LABORATORY_TECHNICIAN', TRUE, '2026-03-01 09:15:00'),
+('patient_petrov', 'KFtF1WWjUZxixdG6SO4XJ6R8/lLzPnbCKN1ZT9f3bdg=', 'h3pXhjzl8ZmckiNcilieVQ==', 'PATIENT', TRUE, '2026-03-01 09:30:00');
 
 INSERT INTO patients (user_id, full_name, egn, phone, email, birth_date) VALUES
 (3, 'Георги Петров Димитров', '8504126780', '+359888111222', 'g.petrov.test@example.com', '1985-04-12'),
