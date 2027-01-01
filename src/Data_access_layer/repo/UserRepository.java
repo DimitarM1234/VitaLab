@@ -1,13 +1,9 @@
 package Data_access_layer.repo;
 
 import Models.User;
-public class UserRepository {
-    public User findByUsername(String username) {
-        return null;
-    }
-    public User findById(int id) {
-        return null;
-    }
-    public void updatePassword(int userId, String newHash) {
-    }
+
+public interface UserRepository {
+    User findByUsername(String username);
+    User findById(int id);
+    void updatePassword(int userId, String hash, String salt);
 }

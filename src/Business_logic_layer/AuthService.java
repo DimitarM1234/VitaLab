@@ -9,73 +9,80 @@ import Models.User;
 import Security.AccessGuard;
 import Security.PasswordHasher;
 import Security.SessionContext;
+import java.time.LocalDateTime;
+import java.util.HashMap;
 public class AuthService {
-    private UserRepository userRepository;
-    private int failedAttempts;
-    private String lastFailedUsername;
-    private int maxFailedAttempts = 5;
-    public AuthService() {
+    private final UserRepository users;
+    private final SessionContext session = new SessionContext();
+    private final AccessGuard guard = new AccessGuard(session);
+    private final HashMap<Integer, Integer> failedAttempts = new HashMap<>();
+    private final HashMap<Integer, LocalDateTime> blockedUntil = new HashMap<>();
+    public AuthService(UserRepository users) {
+        this.users = users;
     }
-    public AuthService(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public AccessGuard getAccessGuard() {
+        return guard;
     }
-    public User login(String username, String password) throws AuthException, ValidationException {
+    public Role login(String username, String password) throws AuthException, ValidationException {
+        if (session.isLoggedIn()) {
+            throw new AuthException("Първо излезте от текущия профил.");
+        }
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             throw new ValidationException("Въведете потребителско име и парола.");
         }
-        if (userRepository == null) {
-            throw new AuthException("Липсва връзка към потребителите.");
-        }
-        User user = userRepository.findByUsername(username);
-        if (user == null) {
-            recordFailedAttempt(username);
+
+        User user = users.findByUsername(username.trim());
+        if (user == null || !user.isActive() || user.getRole() == null) {
             throw new AuthException("Невалидно потребителско име или парола.");
         }
-        if (failedAttempts >= maxFailedAttempts && username.equals(lastFailedUsername)) {
-            throw new AuthException("Превишен брой неуспешни опити за вход.");
-        }
-        boolean ok = PasswordHasher.verifyPassword(password, user.getPasswordHash());
-        if (ok == false) {
-            recordFailedAttempt(username);
+
+        int id = user.getId();
+        checkBlocked(id);
+        if (!PasswordHasher.verifyPassword(password, user.getPasswordHash(), user.getPasswordSalt())) {
+            recordFailedAttempt(id);
             throw new AuthException("Невалидно потребителско име или парола.");
         }
-        failedAttempts = 0;
-        lastFailedUsername = null;
-        SessionContext.login(user);
-        return user;
+
+        failedAttempts.remove(id);
+        session.login(user);
+        return user.getRole();
     }
     public void logout() {
-        SessionContext.logout();
+        session.logout();
     }
     public void changePassword(int userId, String oldPassword, String newPassword)
             throws AuthException, ValidationException, EntityNotFoundException {
-        AccessGuard.requireLoggedIn();
-        User current = SessionContext.getCurrentUser();
-        if (current.getId() != userId && current.getRole() != Role.ADMINISTRATOR) {
-            throw new AuthException("Нямате право да сменяте паролата на друг потребител.");
+        guard.requireLoggedIn();
+        boolean ownAccount = session.getUserId() == userId;
+        if (!ownAccount) {
+            guard.requireAdmin();
         }
-        if (userRepository == null) {
-            throw new AuthException("Липсва връзка към потребителите.");
-        }
-        User target = userRepository.findById(userId);
-        if (target == null) {
+        User user = users.findById(userId);
+        if (user == null) {
             throw new EntityNotFoundException("Потребителят не е намерен.");
         }
-        if (current.getId() == userId) {
-            boolean oldOk = PasswordHasher.verifyPassword(oldPassword, target.getPasswordHash());
-            if (oldOk == false) {
-                throw new AuthException("Старата парола е грешна.");
-            }
+        if (ownAccount && !PasswordHasher.verifyPassword(oldPassword,
+                user.getPasswordHash(), user.getPasswordSalt())) {
+            throw new AuthException("Старата парола е грешна.");
         }
-        String newHash = PasswordHasher.hashPassword(newPassword);
-        target.setPasswordHash(newHash);
-        userRepository.updatePassword(userId, newHash);
+        String salt = PasswordHasher.generateSalt();
+        String hash = PasswordHasher.hashPassword(newPassword, salt);
+        users.updatePassword(userId, hash, salt);
     }
-    private void recordFailedAttempt(String username) {
-        if (username.equals(lastFailedUsername) == false) {
-            lastFailedUsername = username;
-            failedAttempts = 0;
+    private void checkBlocked(int id) throws AuthException {
+        LocalDateTime until = blockedUntil.get(id);
+        if (until != null && LocalDateTime.now().isBefore(until)) {
+            throw new AuthException("Твърде много грешни опити. Опитайте по-късно.");
         }
-        failedAttempts++;
+        blockedUntil.remove(id);
+    }
+    private void recordFailedAttempt(int id) {
+        int count = failedAttempts.getOrDefault(id, 0) + 1;
+        if (count >= 5) {
+            blockedUntil.put(id, LocalDateTime.now().plusMinutes(1));
+            failedAttempts.remove(id);
+        } else {
+            failedAttempts.put(id, count);
+        }
     }
 }

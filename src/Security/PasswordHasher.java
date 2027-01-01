@@ -1,57 +1,52 @@
 package Security;
 
+import Config.AppConfig;
 import Exceptions.ValidationException;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 public class PasswordHasher {
-    private static int minPasswordLength = 8;
-    private static int saltCounter = 1;
-    public static void validatePasswordStrength(String rawPassword) throws ValidationException {
-        if (rawPassword == null || rawPassword.isBlank()) {
-            throw new ValidationException("Паролата не може да бъде празна.");
-        }
-        if (rawPassword.length() < minPasswordLength) {
-            throw new ValidationException("Паролата трябва да съдържа поне " + minPasswordLength + " символа.");
+    private static final AppConfig config = new AppConfig();
+    public static void validatePasswordStrength(String password) throws ValidationException {
+        if (password == null || password.isBlank() || password.length() < config.getPasswordMinLength()) {
+            throw new ValidationException("Паролата трябва да съдържа поне "
+                    + config.getPasswordMinLength() + " символа.");
         }
     }
-    public static String hashPassword(String rawPassword) throws ValidationException {
-        validatePasswordStrength(rawPassword);
-        String salt = "s" + saltCounter;
-        saltCounter++;
-        String hash = sha256Text(salt + ":" + rawPassword);
-        return salt + ":" + hash;
+    public static String generateSalt() {
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        return Base64.getEncoder().encodeToString(salt);
     }
-    public static boolean verifyPassword(String rawPassword, String storedHash) {
-        if (rawPassword == null || storedHash == null || storedHash.isBlank()) {
-            return false;
-        }
-        int colonIndex = storedHash.indexOf(":");
-        if (colonIndex <= 0) {
-            return false;
-        }
-        String salt = storedHash.substring(0, colonIndex);
-        String expectedHash = storedHash.substring(colonIndex + 1);
-        String actualHash = sha256Text(salt + ":" + rawPassword);
-        if (actualHash == null) {
-            return false;
-        }
-        return expectedHash.equals(actualHash);
+    public static String hashPassword(String password, String salt) throws ValidationException {
+        validatePasswordStrength(password);
+        return Base64.getEncoder().encodeToString(calculateHash(password, salt));
     }
-    private static String sha256Text(String text) {
+    public static boolean verifyPassword(String password, String hash, String salt) {
+        if (password == null || hash == null || salt == null || salt.isBlank()) {
+            return false;
+        }
         try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = md.digest(text.getBytes());
-            String result = "";
-            for (int i = 0; i < bytes.length; i++) {
-                int value = bytes[i] & 255;
-                String hex = Integer.toHexString(value);
-                if (hex.length() == 1) {
-                    result = result + "0";
-                }
-                result = result + hex;
-            }
-            return result;
-        } catch (Exception e) {
-            return null;
+            byte[] expected = Base64.getDecoder().decode(hash);
+            return MessageDigest.isEqual(expected, calculateHash(password, salt));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+    private static byte[] calculateHash(String password, String salt) {
+        byte[] saltBytes = Base64.getDecoder().decode(salt);
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), saltBytes,
+                config.getHashIterations(), config.getHashKeyLength());
+        try {
+            SecretKeyFactory factory = SecretKeyFactory.getInstance(config.getHashAlgorithm());
+            return factory.generateSecret(spec).getEncoded();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Грешка при хеширане на паролата.", e);
+        } finally {
+            spec.clearPassword();
         }
     }
 }

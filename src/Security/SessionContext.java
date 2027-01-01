@@ -3,26 +3,23 @@ package Security;
 import Models.Role;
 import Models.User;
 public class SessionContext {
-    private static User currentUser;
-    public static void login(User user) {
-        currentUser = user;
+    private int userId;
+    private Role role;
+    public void login(User user) {
+        userId = user.getId();
+        role = user.getRole();
     }
-    public static void logout() {
-        currentUser = null;
+    public void logout() {
+        userId = 0;
+        role = null;
     }
-    public static User getCurrentUser() {
-        return currentUser;
+    public boolean isLoggedIn() {
+        return role != null;
     }
-    public static boolean isLoggedIn() {
-        if (currentUser == null) {
-            return false;
-        }
-        return true;
+    public int getUserId() {
+        return userId;
     }
-    public static Role getCurrentRole() {
-        if (currentUser == null) {
-            return null;
-        }
-        return currentUser.getRole();
+    public Role getCurrentRole() {
+        return role;
     }
 }
