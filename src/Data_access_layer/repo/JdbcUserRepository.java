@@ -7,7 +7,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
 public class JdbcUserRepository implements UserRepository {
     @Override
     public User findByUsername(String username) {
@@ -20,7 +19,6 @@ public class JdbcUserRepository implements UserRepository {
             throw new IllegalStateException("Грешка при търсене по име.", e);
         }
     }
-
     @Override
     public User findById(int id) {
         String sql = "SELECT * FROM users WHERE id = ?";
@@ -32,7 +30,6 @@ public class JdbcUserRepository implements UserRepository {
             throw new IllegalStateException("Грешка при търсене по номер.", e);
         }
     }
-
     private User readUser(PreparedStatement statement) throws SQLException {
         try (ResultSet result = statement.executeQuery()) {
             if (!result.next()) {
@@ -50,7 +47,44 @@ public class JdbcUserRepository implements UserRepository {
             throw new IllegalStateException("Невалидни данни за потребител.", e);
         }
     }
-
+    @Override
+    public void add(User user) {
+        String sql = "INSERT INTO users (username, password_hash, password_salt, role, active, created_at) " + "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, user.getUsername());
+            statement.setString(2, user.getPasswordHash());
+            statement.setString(3, user.getPasswordSalt());
+            statement.setString(4, user.getRole().name());
+            statement.setBoolean(5, user.isActive());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Грешка при регистрация.", e);
+        }
+    }
+    @Override
+    public void updateRole(int id, Role role) {
+        String sql = "UPDATE users SET role = ? WHERE id = ?";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, role.name());
+            statement.setInt(2, id);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Грешка при смяна на роля.", e);
+        }
+    }
+    @Override
+    public void deactivate(int id) {
+        String sql = "UPDATE users SET active = FALSE WHERE id = ?";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Грешка при деактивиране на профил.", e);
+        }
+    }
     @Override
     public void updatePassword(int userId, String hash, String salt) {
         String sql = "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?";
