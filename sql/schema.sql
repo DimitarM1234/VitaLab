@@ -30,6 +30,11 @@ CREATE TABLE lab_tests (
   unit VARCHAR(30) NOT NULL,
   ref_min DECIMAL(10, 3) NULL,
   ref_max DECIMAL(10, 3) NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  fasting_required BOOLEAN NULL,
+  fasting_hours INT NULL,
+  specimen_type VARCHAR(120) NULL,
+  incubation_days INT NULL,
   price DECIMAL(10, 2) NOT NULL
 );
 
